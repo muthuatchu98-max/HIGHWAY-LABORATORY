@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "User": {
+      "title": "Virtual Lab User",
+      "description": "Registered user profile stored in the Highway Engineering Virtual Laboratory.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Auto-generated Firestore document ID matching the document path.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the registered student, faculty member, or researcher.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Normalized lowercase email address of the registered user.",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "occupation": {
+          "type": "string",
+          "description": "Selected role (Student, Faculty, Research Scholar, Lab Technician, or custom Other value).",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore creation timestamp."
+        }
+      },
+      "required": ["userId", "fullName", "email", "occupation", "createdAt"]
+    },
+    "UserEmailIndex": {
+      "title": "User Email Lookup Index",
+      "description": "Maps a SHA-256 hash of a normalized email address to its userId to enforce unique email registration and returning-user lookup without enabling collection listing.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Reference to the corresponding document ID in the users collection.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore creation timestamp."
+        }
+      },
+      "required": ["userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores individual registered Virtual Laboratory user profiles."
+    },
+    "/userEmails/{emailHash}": {
+      "schema": {
+        "$ref": "#/entities/UserEmailIndex"
+      },
+      "description": "Maps SHA-256 email hashes to userIds for duplicate prevention and returning-user continuation."
+    }
+  }
+}

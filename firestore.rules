@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable validation primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailHash(hash) {
+      return hash is string
+        && hash.size() == 64
+        && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'occupation', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'fullName', 'email', 'occupation', 'createdAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 100
+        && isValidEmail(data.email)
+        && data.occupation is string
+        && data.occupation.size() >= 2
+        && data.occupation.size() <= 80
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidEmailIndex(data) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // Users collection:
+    // - Supports the password-free academic registration flow (Name, Email, Occupation).
+    // - Denies collection listing to prevent scraping/enumeration of registered users.
+    // - Restricts reads to single-document lookups by auto-generated document ID.
+    // - Enforces strict blueprint validation, exact server timestamps, and no overwrites.
+    // - For production hardening with sensitive data, add Firebase Authentication and
+    //   gate reads/writes on request.auth.uid == userId && request.auth.token.email_verified == true.
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && !exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Email hash lookup index:
+    // - Maps lowercase SHA-256 hex digest of email -> userId.
+    // - Prevents duplicate registrations and allows returning users to resume cleanly
+    //   without storing plaintext emails in the index or allowing list queries.
+    // - Atomically requires the referenced /users/{userId} document in the same batch.
+    match /userEmails/{emailHash} {
+      allow get: if isValidEmailHash(emailHash);
+      allow list: if false;
+      allow create: if isValidEmailHash(emailHash)
+        && isValidEmailIndex(incoming())
+        && !exists(/databases/$(database)/documents/userEmails/$(emailHash))
+        && existsAfter(/databases/$(database)/documents/users/$(incoming().userId))
+        && getAfter(/databases/$(database)/documents/users/$(incoming().userId)).data.userId == incoming().userId;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

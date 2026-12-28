@@ -1,0 +1,6 @@
+{
+  "name": "Highway Engineering Virtual Lab",
+  "description": "Interactive browser-based virtual laboratory for the Civil Department covering aggregate, bitumen, and bituminous mix experiments with simulations, calculations, graphs, and printable lab reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
